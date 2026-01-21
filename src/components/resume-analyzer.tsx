@@ -18,6 +18,8 @@ import {
   Sparkles,
   ChevronDown,
   ChevronUp,
+  UploadCloud,
+  Link as LinkIcon,
 } from 'lucide-react';
 
 import { analyzeResume, type AnalysisResult } from '@/lib/analysis';
@@ -40,6 +42,8 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from './ui/accordion';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
+import { Input } from './ui/input';
 
 type FullAnalysisResult = AnalysisResult & {
   aiSuggestions: string;
@@ -68,16 +72,78 @@ const ResultCard = ({
 export function ResumeAnalyzer() {
   const [resumeText, setResumeText] = useState('');
   const [jobDescriptionText, setJobDescriptionText] = useState('');
+  const [resumeLink, setResumeLink] = useState('');
+  const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [analysisResult, setAnalysisResult] =
     useState<FullAnalysisResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
 
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      setResumeFile(file);
+      setResumeLink('');
+
+      if (file.type === 'text/plain') {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const text = e.target?.result as string;
+          setResumeText(text);
+          toast({
+            title: 'File Loaded',
+            description: 'The content of your .txt file has been loaded.',
+          });
+        };
+        reader.readAsText(file);
+      } else {
+        setResumeText('');
+      }
+    }
+  };
+
+  const handleLinkChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setResumeLink(event.target.value);
+    setResumeFile(null);
+    setResumeText('');
+  };
+
   const handleAnalyze = async () => {
-    if (!resumeText || !jobDescriptionText) {
+    const hasJobDesc = !!jobDescriptionText;
+    const hasResumeInput = !!resumeText || !!resumeFile || !!resumeLink;
+
+    if (!hasResumeInput || !hasJobDesc) {
       toast({
         title: 'Missing Information',
-        description: 'Please paste both your resume and the job description.',
+        description: 'Please provide both your resume and the job description.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (resumeLink) {
+      toast({
+        title: 'Feature Coming Soon!',
+        description: 'Link analysis is not yet implemented.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (resumeFile && resumeFile.type !== 'text/plain') {
+      toast({
+        title: 'Unsupported File Type',
+        description: `We can't analyze "${resumeFile.name}" in the browser yet. Please upload a .txt file.`,
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (!resumeText) {
+      toast({
+        title: 'No Resume Content',
+        description:
+          'Could not find any text to analyze. Please upload a .txt file.',
         variant: 'destructive',
       });
       return;
@@ -142,16 +208,49 @@ export function ResumeAnalyzer() {
               Your Resume
             </CardTitle>
             <CardDescription>
-              Paste the full text of your resume here.
+              Upload a .txt file or provide a link. Other file types are coming
+              soon!
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Textarea
-              placeholder="Paste your resume content..."
-              className="h-64 text-sm"
-              value={resumeText}
-              onChange={(e) => setResumeText(e.target.value)}
-            />
+            <Tabs defaultValue="upload" className="w-full">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="upload">
+                  <UploadCloud className="mr-2 h-4 w-4" />
+                  Upload File
+                </TabsTrigger>
+                <TabsTrigger value="link">
+                  <LinkIcon className="mr-2 h-4 w-4" />
+                  Paste Link
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="upload" className="mt-4">
+                <div className="space-y-2">
+                  <Input
+                    id="resume-file"
+                    type="file"
+                    onChange={handleFileChange}
+                    accept=".pdf,.doc,.docx,.txt"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Supported: .txt (in-browser). Coming soon: .pdf, .doc, .docx
+                  </p>
+                </div>
+              </TabsContent>
+              <TabsContent value="link" className="mt-4">
+                <div className="space-y-2">
+                  <Input
+                    type="url"
+                    placeholder="https://example.com/your-resume.pdf"
+                    value={resumeLink}
+                    onChange={handleLinkChange}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    e.g., a link to a PDF or Google Doc (coming soon).
+                  </p>
+                </div>
+              </TabsContent>
+            </Tabs>
           </CardContent>
         </Card>
         <Card>
